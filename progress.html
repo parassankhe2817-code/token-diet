@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Token-Diet · Project Progress</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --card: #171a23;
+    --card-2: #1d2130;
+    --text: #e8eaf2;
+    --muted: #9aa1b5;
+    --green: #34d399;
+    --green-dim: #10b981;
+    --amber: #fbbf24;
+    --red: #f87171;
+    --border: #262b3a;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: radial-gradient(1200px 800px at 20% -10%, #1b2030 0%, var(--bg) 55%);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 20px;
+  }
+  .card {
+    width: 860px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    padding: 36px 40px;
+    box-shadow: 0 30px 80px rgba(0,0,0,.5);
+  }
+  .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  h1 { font-size: 26px; font-weight: 700; letter-spacing: -.3px; }
+  h1 span { color: var(--green); }
+  .subtitle { color: var(--muted); font-size: 14px; margin-bottom: 28px; }
+  .badge {
+    font-size: 12px; font-weight: 600; letter-spacing: .5px;
+    padding: 6px 12px; border-radius: 999px;
+    background: rgba(52,211,153,.12); color: var(--green);
+    border: 1px solid rgba(52,211,153,.3);
+  }
+  .layout { display: grid; grid-template-columns: 300px 1fr; gap: 34px; }
+  /* ---- donut ---- */
+  .donut-wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .donut { position: relative; width: 220px; height: 220px; }
+  .donut svg { transform: rotate(-90deg); }
+  .donut .track { stroke: #252b3d; }
+  .donut .fill {
+    stroke: url(#grad);
+    stroke-linecap: round;
+    transition: stroke-dashoffset 1.2s cubic-bezier(.4,0,.2,1);
+  }
+  .donut-center {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+  }
+  .donut-center .pct { font-size: 52px; font-weight: 800; line-height: 1; }
+  .donut-center .pct small { font-size: 22px; color: var(--muted); }
+  .donut-center .lbl { margin-top: 6px; font-size: 13px; color: var(--muted); letter-spacing: .4px; }
+  .legend { margin-top: 22px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 22px; width: 100%; }
+  .legend-item { display: flex; align-items: center; gap: 9px; font-size: 13px; color: var(--muted); }
+  .dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+  .dot.green { background: var(--green); }
+  .dot.red { background: var(--red); }
+  .dot.amber { background: var(--amber); }
+  .legend-item b { color: var(--text); font-weight: 700; margin-right: 2px; }
+  /* ---- pipeline ---- */
+  .section-title { font-size: 13px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); margin-bottom: 16px; }
+  .steps { display: flex; flex-direction: column; gap: 6px; }
+  .step {
+    display: flex; align-items: center; gap: 12px;
+    padding: 9px 12px; border-radius: 10px; font-size: 14px;
+    background: var(--card-2); border: 1px solid var(--border);
+  }
+  .step.done { border-color: rgba(52,211,153,.28); }
+  .step.pending { opacity: .55; }
+  .icon {
+    width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 800;
+  }
+  .step.done .icon { background: rgba(52,211,153,.18); color: var(--green); }
+  .step.pending .icon { background: rgba(248,113,113,.15); color: var(--red); }
+  .step .name { flex: 1; }
+  .step .tag { font-size: 11px; color: var(--muted); }
+  .step.done .tag { color: rgba(52,211,153,.85); }
+  .step .status { font-size: 11px; font-weight: 600; }
+  .step.done .status { color: var(--green); }
+  .step.pending .status { color: var(--red); }
+  /* ---- footer stats ---- */
+  .stats { margin-top: 28px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .stat {
+    background: var(--card-2); border: 1px solid var(--border); border-radius: 12px;
+    padding: 14px 16px;
+  }
+  .stat .num { font-size: 22px; font-weight: 800; }
+  .stat .num.g { color: var(--green); }
+  .stat .lbl { font-size: 11px; color: var(--muted); margin-top: 3px; letter-spacing: .3px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="header">
+    <h1>Token-Diet <span>·</span> Website Progress</h1>
+    <div class="badge">● BACKEND PIPELINE LIVE</div>
+  </div>
+  <div class="subtitle">Interior (backend) work status — what's built, what's still to come</div>
+
+  <div class="layout">
+    <!-- Left: overall -->
+    <div class="donut-wrap">
+      <div class="donut">
+        <svg width="220" height="220">
+          <defs>
+            <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#34d399"/>
+              <stop offset="100%" stop-color="#22d3ee"/>
+            </linearGradient>
+          </defs>
+          <circle class="track" cx="110" cy="110" r="92" fill="none" stroke-width="16"/>
+          <circle class="fill" id="arc" cx="110" cy="110" r="92" fill="none" stroke-width="16"
+                  stroke-dasharray="578.05" stroke-dashoffset="578.05"/>
+        </svg>
+        <div class="donut-center">
+          <div class="pct"><span id="pct">0</span><small>%</small></div>
+          <div class="lbl">INTERIOR WORK DONE</div>
+        </div>
+      </div>
+      <div class="legend">
+        <div class="legend-item"><span class="dot green"></span><b>9</b> completed</div>
+        <div class="legend-item"><span class="dot red"></span><b>3</b> not started</div>
+        <div class="legend-item"><span class="dot amber"></span><b>0</b> in progress</div>
+        <div class="legend-item"><b>12</b> total items</div>
+      </div>
+    </div>
+
+    <!-- Right: pipeline -->
+    <div>
+      <div class="section-title">RAG Pipeline — Backend (built &amp; tested)</div>
+      <div class="steps">
+        <div class="step done"><span class="icon">✓</span><span class="name">Health endpoint</span><span class="tag">/api/health</span><span class="status">DONE</span></div>
+        <div class="step done"><span class="icon">✓</span><span class="name">Document upload &amp; text extraction</span><span class="tag">/api/documents/upload</span><span class="status">DONE</span></div>
+        <div class="step done"><span class="icon">✓</span><span class="name">Chunking</span><span class="tag">separate service</span><span class="status">DONE</span></div>
+        <div class="step done"><span class="icon">✓</span><span class="name">Embeddings</span><span class="tag">local hash stand-in</span><span class="status">DONE*</span></div>
+        <div class="step done"><span class="icon">✓</span><span class="name">Vector store &amp; similarity search</span><span class="tag">in-memory, swappable</span><span class="status">DONE*</span></div>
+        <div class="step done"><span class="icon">✓</span><span class="name">Search API</span><span class="tag">/api/search</span><span class="status">DONE</span></div>
+        <div class="step done"><span class="icon">✓</span><span class="name">Context compression</span><span class="tag">sentence-level, pluggable</span><span class="status">DONE</span></div>
+        <div class="step done"><span class="icon">✓</span><span class="name">Accurate token counting</span><span class="tag">tiktoken BPE (jtokkit)</span><span class="status">DONE</span></div>
+        <div class="step done"><span class="icon">✓</span><span class="name">LLM integration</span><span class="tag">env-var key, 502 on failure</span><span class="status">DONE</span></div>
+        <div class="step done"><span class="icon">✓</span><span class="name">Ask API (full pipeline)</span><span class="tag">/api/ask</span><span class="status">DONE</span></div>
+        <div class="step pending"><span class="icon">✕</span><span class="name">API-key filter on document endpoints</span><span class="tag">requested, not built</span><span class="status">TODO</span></div>
+        <div class="step pending"><span class="icon">✕</span><span class="name">Frontend (React UI)</span><span class="tag">not started</span><span class="status">TODO</span></div>
+        <div class="step pending"><span class="icon">✕</span><span class="name">Production models &amp; vector DB</span><span class="tag">real embeddings + pgvector/Pinecone</span><span class="status">TODO</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="num g">69</div><div class="lbl">TESTS PASSING</div></div>
+    <div class="stat"><div class="num g">4</div><div class="lbl">REST ENDPOINTS</div></div>
+    <div class="stat"><div class="num g">10</div><div class="lbl">PIPELINE STEPS BUILT</div></div>
+    <div class="stat"><div class="num">0</div><div class="lbl">FRONTEND — NOT STARTED</div></div>
+  </div>
+</div>
+
+<script>
+  const total = 578.05;           // 2 * PI * 92
+  const done = 9 / 12;            // 75%
+  const arc = document.getElementById('arc');
+  const pct = document.getElementById('pct');
+  let v = 0;
+  const target = Math.round(done * 100);
+  requestAnimationFrame(function tick() {
+    v += Math.max(1, (target - v) * 0.06);
+    if (v >= target) v = target;
+    arc.style.strokeDashoffset = total * (1 - v / 100);
+    pct.textContent = Math.round(v);
+    if (v < target) requestAnimationFrame(tick);
+  });
+</script>
+</body>
+</html>

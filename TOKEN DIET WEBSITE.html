@@ -1,0 +1,1397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Token-Diet · Context Compression & RAG Token Optimizer</title>
+<meta name="description" content="Sentence-Level Token Compression &amp; Latency Optimizer — standalone dashboard. Connect to a running Token-Diet Spring Boot backend.">
+<style>
+/* ============================================================
+   TOKEN-DIET STANDALONE DASHBOARD — all CSS inlined
+   ============================================================ */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap');
+
+:root {
+  --bg-main: #090a0f;
+  --bg-card: rgba(18, 21, 31, 0.75);
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-accent: rgba(52, 211, 153, 0.35);
+  --green: #10b981;
+  --emerald: #34d399;
+  --emerald-soft: #6ee7b7;
+  --teal: #2dd4bf;
+  --teal-soft: #5eead4;
+  --blue: #60a5fa;
+  --blue-soft: #93c5fd;
+  --purple: #a78bfa;
+  --purple-soft: #c4b5fd;
+  --amber: #fbbf24;
+  --rose: #fb7185;
+  --slate-100: #f1f5f9;
+  --slate-200: #e2e8f0;
+  --slate-300: #cbd5e1;
+  --slate-400: #94a3b8;
+  --slate-500: #64748b;
+  --slate-600: #475569;
+  --slate-700: #334155;
+  --slate-800: #1e293b;
+  --slate-900: #0f172a;
+  --slate-950: #020617;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  padding: 0;
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  background-color: var(--bg-main);
+  color: var(--slate-100);
+  background-image:
+    radial-gradient(circle at 15% 10%, rgba(16, 185, 129, 0.08) 0%, transparent 40%),
+    radial-gradient(circle at 85% 15%, rgba(56, 189, 248, 0.07) 0%, transparent 45%),
+    radial-gradient(circle at 50% 80%, rgba(168, 85, 247, 0.05) 0%, transparent 50%);
+  background-attachment: fixed;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+
+code, pre, .font-mono, .mono { font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; }
+h1, h2, h3, p { margin: 0; }
+
+.container { max-width: 1280px; margin: 0 auto; padding: 24px 16px 40px; }
+@media (min-width: 768px) { .container { padding: 32px 24px 48px; } }
+
+.glass-panel {
+  background: var(--bg-card);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.5);
+  transition: border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.glass-panel:hover { border-color: rgba(255, 255, 255, 0.14); }
+.glass-panel-glow {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.08) 0%, rgba(18, 21, 31, 0.85) 60%);
+  border: 1px solid var(--border-accent);
+  box-shadow: 0 0 35px -10px rgba(16, 185, 129, 0.2);
+}
+
+.badge-green { background: rgba(16,185,129,0.15); color: var(--emerald); border: 1px solid rgba(52,211,153,0.35); }
+.badge-red   { background: rgba(244,63,94,0.15); color: var(--rose); border: 1px solid rgba(244,63,94,0.35); }
+.badge-blue  { background: rgba(56,189,248,0.15); color: var(--blue); border: 1px solid rgba(56,189,248,0.35); }
+.badge-amber { background: rgba(251,191,36,0.15); color: var(--amber); border: 1px solid rgba(251,191,36,0.35); }
+.badge-teal  { background: rgba(45,212,191,0.15); color: var(--teal-soft); border: 1px solid rgba(45,212,191,0.35); }
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.6); }
+::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.25); border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.45); }
+
+@keyframes pulse-ring {
+  0%   { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.6); }
+  70%  { transform: scale(1);    box-shadow: 0 0 0 8px rgba(52, 211, 153, 0); }
+  100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.animate-spin { animation: spin 1s linear infinite; }
+.live-indicator { animation: pulse-ring 2s cubic-bezier(0.455, 0.03, 0.515, 0.955) infinite; }
+.glow-text-green { text-shadow: 0 0 20px rgba(52, 211, 153, 0.4); }
+.glow-text-blue  { text-shadow: 0 0 20px rgba(56, 189, 248, 0.4); }
+
+.site-header {
+  display: flex; flex-direction: column; align-items: flex-start;
+  justify-content: space-between; gap: 16px; padding-bottom: 24px;
+  border-bottom: 1px solid var(--slate-800);
+}
+@media (min-width: 768px) { .site-header { flex-direction: row; align-items: center; } }
+.brand { display: flex; align-items: center; gap: 12px; }
+.logo-badge {
+  width: 44px; height: 44px; border-radius: 12px; padding: 2px;
+  background: linear-gradient(135deg, var(--green), var(--teal));
+  box-shadow: 0 10px 30px -10px rgba(16, 185, 129, 0.45); flex-shrink: 0;
+}
+.logo-inner {
+  width: 100%; height: 100%; background: var(--bg-main); border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+}
+.logo-inner svg { width: 24px; height: 24px; color: var(--emerald); }
+.brand-row { display: flex; align-items: center; gap: 8px; }
+.brand-title { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; color: #fff; }
+.brand-title .emerald { color: var(--emerald); }
+.pill-badge { font-size: 11px; padding: 2px 8px; border-radius: 4px; font-family: 'JetBrains Mono', monospace; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+.tagline { font-size: 12px; color: var(--slate-400); margin-top: 2px; }
+.status-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; }
+.pill {
+  display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
+  background: rgba(15, 23, 42, 0.9); border: 1px solid var(--slate-800); color: var(--slate-300);
+}
+.pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--emerald); }
+.pill .dot.offline { background: var(--rose); animation: none; }
+.pill .blue { color: var(--blue); }
+.pill .purple { color: var(--purple); }
+
+.conn-banner {
+  margin-top: 16px; padding: 12px 16px; border-radius: 12px;
+  border: 1px solid rgba(251, 191, 36, 0.35); background: rgba(251, 191, 36, 0.08);
+  color: var(--amber); font-size: 12px; display: flex; align-items: flex-start; gap: 8px; line-height: 1.5;
+}
+.conn-banner code { background: rgba(0,0,0,0.3); padding: 1px 6px; border-radius: 4px; }
+
+.kb-panel { padding: 16px 20px; }
+.kb-row { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 16px; }
+@media (min-width: 1024px) { .kb-row { flex-direction: row; align-items: center; } }
+.kb-title { display: flex; align-items: center; gap: 8px; color: var(--slate-300); font-size: 14px; }
+.kb-title svg { width: 20px; height: 20px; color: var(--emerald); flex-shrink: 0; }
+.kb-title .kb-label { font-weight: 600; }
+.kb-count { font-size: 12px; padding: 2px 8px; border-radius: 4px; background: var(--slate-800); color: var(--slate-300); font-family: 'JetBrains Mono', monospace; }
+.kb-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.kb-actions .label { font-size: 12px; color: var(--slate-400); }
+.preset-btn {
+  font-size: 12px; padding: 6px 12px; border-radius: 8px; font-weight: 500;
+  border: 1px solid rgba(51, 65, 85, 0.6); background: rgba(30, 41, 59, 0.8);
+  color: var(--slate-300); cursor: pointer; transition: all 0.15s;
+}
+.preset-btn:hover { background: var(--slate-700); }
+.preset-btn.active {
+  background: rgba(16, 185, 129, 0.2); color: var(--emerald-soft);
+  border: 1px solid rgba(16, 185, 129, 0.5); box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+}
+.preset-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.upload-btn {
+  font-size: 12px; padding: 6px 12px; border-radius: 8px;
+  background: rgba(59, 130, 246, 0.1); color: var(--blue);
+  border: 1px solid rgba(59, 130, 246, 0.3); cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px; transition: background 0.15s;
+}
+.upload-btn:hover { background: rgba(59, 130, 246, 0.2); }
+.upload-btn svg { width: 14px; height: 14px; }
+.upload-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.clear-btn {
+  font-size: 12px; padding: 6px 10px; border-radius: 8px;
+  color: var(--rose); background: transparent; border: none; cursor: pointer; transition: background 0.15s;
+}
+.clear-btn:hover { background: rgba(244, 63, 94, 0.1); }
+.upload-msg {
+  margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(30, 41, 59, 0.8);
+  display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--emerald);
+}
+.upload-msg .msg-left { display: flex; align-items: center; gap: 6px; }
+.upload-msg svg { width: 16px; height: 16px; color: var(--emerald); }
+.upload-msg .dismiss { background: none; border: none; color: var(--slate-500); cursor: pointer; font-size: 13px; }
+.upload-msg .dismiss:hover { color: var(--slate-300); }
+
+.stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 20px; }
+@media (min-width: 768px) { .stats-grid { grid-template-columns: repeat(5, 1fr); gap: 16px; } }
+.stat-card { padding: 16px 20px; display: flex; flex-direction: column; justify-content: space-between; grid-column: span 2; }
+@media (min-width: 768px) { .stat-card { grid-column: auto; } }
+.stat-header { display: flex; align-items: center; justify-content: space-between; color: var(--slate-400); font-size: 12px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; }
+.stat-header svg { width: 16px; height: 16px; }
+.stat-body { margin: 8px 0; }
+.stat-value { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
+@media (min-width: 768px) { .stat-value { font-size: 32px; } }
+.stat-sub { font-size: 11px; color: var(--slate-400); margin-top: 2px; }
+.stat-foot { font-size: 11px; font-family: 'JetBrains Mono', monospace; }
+.stat-value.lg { font-size: 20px; }
+@media (min-width: 768px) { .stat-value.lg { font-size: 22px; } }
+.stat-value.dim { color: var(--slate-600); }
+.stat-sub .gain { color: var(--emerald); font-weight: 500; }
+.stat-bar { width: 100%; height: 6px; background: rgba(30, 41, 59, 0.8); border-radius: 999px; overflow: hidden; }
+.stat-bar .fill { height: 100%; background: linear-gradient(90deg, var(--green), var(--teal)); border-radius: 999px; transition: width 0.5s ease; }
+.text-emerald { color: var(--emerald); }
+.text-teal { color: var(--teal); }
+.text-amber { color: var(--amber); }
+.text-blue { color: var(--blue); }
+.text-purple { color: var(--purple); }
+.text-rose { color: var(--rose); }
+.text-slate { color: var(--slate-500); }
+
+.q-panel { padding: 20px 24px; margin-top: 20px; }
+.q-header { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 12px; }
+@media (min-width: 1024px) { .q-header { flex-direction: row; align-items: center; } }
+.q-title { display: flex; align-items: center; gap: 8px; color: #fff; font-weight: 700; font-size: 18px; }
+.step-badge {
+  width: 24px; height: 24px; border-radius: 50%; background: rgba(16, 185, 129, 0.2); color: var(--emerald);
+  font-size: 12px; font-family: 'JetBrains Mono', monospace; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.q-controls { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+@media (min-width: 640px) { .q-controls { flex-direction: row; align-items: center; } }
+.level-control { display: flex; align-items: center; gap: 8px; }
+.ctrl-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--slate-400); }
+.seg { display: flex; align-items: center; gap: 4px; background: var(--slate-900); padding: 4px; border-radius: 8px; border: 1px solid var(--slate-800); }
+.seg-btn { padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; border: none; background: transparent; color: var(--slate-400); cursor: pointer; transition: all 0.15s; }
+.seg-btn:hover { color: var(--slate-200); }
+.seg-btn.active { background: rgba(45, 212, 191, 0.2); color: var(--teal-soft); box-shadow: 0 1px 4px rgba(0,0,0,0.3); }
+.toggle-stack { display: flex; flex-direction: column; gap: 6px; }
+.switch-row { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12px; color: var(--slate-300); user-select: none; }
+.switch-row .txt-purple { color: var(--purple); }
+.switch-input { display: none; }
+.switch { position: relative; width: 36px; height: 20px; background: var(--slate-700); border-radius: 999px; transition: background 0.2s; flex-shrink: 0; }
+.switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; background: #fff; border-radius: 50%; transition: transform 0.2s; }
+.switch-input:checked + .switch { background: var(--green); }
+.switch-input:checked + .switch::after { transform: translateX(16px); }
+.switch-input:checked + .switch.purple { background: var(--purple); }
+.textarea-wrap { position: relative; margin-top: 12px; }
+#questionInput {
+  width: 100%; background: #131622; color: var(--slate-100);
+  border: 1px solid rgba(51, 65, 85, 0.8); border-radius: 12px; padding: 14px 16px;
+  font-size: 14px; font-family: 'Inter', system-ui, sans-serif; resize: none; line-height: 1.5;
+}
+#questionInput::placeholder { color: var(--slate-500); }
+#questionInput:focus { outline: none; border-color: var(--emerald); box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.15); }
+@media (min-width: 768px) { #questionInput { font-size: 16px; } }
+.textarea-actions { position: absolute; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 8px; }
+.cta-hint { font-size: 11px; color: var(--slate-500); font-family: 'JetBrains Mono', monospace; }
+@media (max-width: 640px) { .cta-hint { display: none; } }
+.ask-btn {
+  padding: 8px 20px; border: none; border-radius: 8px; font-size: 14px; font-weight: 600;
+  display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+  background: linear-gradient(90deg, var(--green), var(--teal)); color: var(--slate-950);
+  box-shadow: 0 10px 30px -10px rgba(16, 185, 129, 0.5); transition: all 0.15s;
+}
+.ask-btn:hover { background: linear-gradient(90deg, var(--emerald), var(--teal)); }
+.ask-btn:disabled { background: var(--slate-700); color: var(--slate-400); cursor: not-allowed; box-shadow: none; }
+.ask-btn svg { width: 16px; height: 16px; }
+.preset-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--slate-400); padding-top: 4px; }
+.preset-chips .label { font-weight: 600; color: var(--slate-300); }
+.chip { padding: 4px 10px; border-radius: 4px; cursor: pointer; background: rgba(30, 41, 59, 0.8); color: var(--slate-300); border: 1px solid rgba(51, 65, 85, 0.5); transition: background 0.15s; }
+.chip:hover { background: var(--slate-700); }
+.error-banner {
+  margin-top: 12px; padding: 14px; border-radius: 12px;
+  background: rgba(244, 63, 94, 0.1); border: 1px solid rgba(244, 63, 94, 0.3);
+  color: var(--rose); font-size: 12px; display: flex; align-items: center; gap: 8px;
+}
+.error-banner svg { width: 16px; height: 16px; color: var(--rose); flex-shrink: 0; }
+
+.answer-panel { padding: 20px 24px; margin-top: 20px; border: 1px solid rgba(52, 211, 153, 0.3); background: linear-gradient(180deg, rgba(15, 23, 42, 0.9) 0%, #121624 100%); }
+.answer-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.answer-title { display: flex; align-items: center; gap: 8px; color: #fff; font-weight: 700; font-size: 18px; flex-wrap: wrap; }
+.step-badge.purple { background: rgba(168, 85, 247, 0.2); color: var(--purple); }
+.answer-title .badges { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.badge-xs { font-size: 11px; padding: 2px 8px; border-radius: 4px; font-family: 'JetBrains Mono', monospace; font-weight: 400; }
+.copy-btn {
+  font-size: 12px; padding: 6px 12px; border-radius: 8px; background: var(--slate-800); color: var(--slate-300);
+  border: 1px solid var(--slate-700); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all 0.15s;
+}
+.copy-btn:hover { background: var(--slate-700); }
+.copy-btn svg { width: 14px; height: 14px; }
+.answer-box {
+  margin-top: 16px; background: #0b0e17; border: 1px solid var(--slate-800); border-radius: 12px;
+  padding: 16px 20px; color: var(--slate-200); font-size: 14px; line-height: 1.7; white-space: pre-wrap; font-family: 'Inter', system-ui, sans-serif;
+}
+@media (min-width: 768px) { .answer-box { font-size: 16px; } }
+.answer-foot {
+  margin-top: 12px; padding-top: 8px; border-top: 1px solid rgba(30, 41, 59, 0.8);
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  font-size: 12px; color: var(--slate-400);
+}
+.answer-foot .latency-inline { display: flex; align-items: center; gap: 12px; font-family: 'JetBrains Mono', monospace; }
+
+.eval-panel { padding: 20px 24px; margin-top: 20px; border: 1px solid rgba(168, 85, 247, 0.3); background: linear-gradient(180deg, rgba(15, 23, 42, 0.9) 0%, #120f1d 100%); }
+.eval-head { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 12px; }
+@media (min-width: 640px) { .eval-head { flex-direction: row; align-items: center; } }
+.eval-title { font-size: 18px; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 8px; }
+.step-badge.e { background: rgba(168, 85, 247, 0.2); color: var(--purple); }
+.eval-desc { font-size: 12px; color: var(--slate-400); margin-top: 4px; }
+.eval-grid { display: grid; grid-template-columns: 1fr; gap: 24px; margin-top: 20px; }
+@media (min-width: 1024px) { .eval-grid { grid-template-columns: 1fr 1fr; } }
+.eval-col-title { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--slate-400); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+.eval-col-title .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.dot-blue { background: var(--blue); }
+.dot-emerald { background: var(--emerald); }
+.eval-box { margin-top: 8px; min-height: 120px; padding: 16px; border-radius: 12px; font-size: 14px; line-height: 1.7; white-space: pre-wrap; color: var(--slate-200); font-family: 'Inter', system-ui, sans-serif; }
+@media (min-width: 768px) { .eval-box { font-size: 16px; } }
+.eval-box.original { background: #0b0e17; border: 1px solid rgba(59, 130, 246, 0.3); }
+.eval-box.compressed { background: #0a1314; border: 1px solid rgba(16, 185, 129, 0.3); }
+.eval-box .empty { color: var(--slate-500); font-style: italic; }
+.eval-metrics { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 20px; }
+@media (min-width: 768px) { .eval-metrics { grid-template-columns: repeat(4, 1fr); } }
+.eval-tile { padding: 16px; border-radius: 12px; background: rgba(15, 23, 42, 0.7); border: 1px solid var(--slate-800); }
+.eval-tile.sim { background: rgba(168, 85, 247, 0.1); border-color: rgba(168, 85, 247, 0.3); }
+.eval-tile .tile-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--slate-400); }
+.eval-tile .tile-value { font-size: 20px; font-weight: 800; margin-top: 4px; font-family: 'JetBrains Mono', monospace; }
+@media (min-width: 768px) { .eval-tile .tile-value { font-size: 24px; } }
+.eval-tile .tile-sub { font-size: 11px; color: var(--slate-500); margin-top: 2px; }
+.eval-tile.sim .tile-label { color: var(--purple); }
+.eval-tile.sim .tile-value { color: var(--purple); }
+.eval-tile.sim .tile-sub { color: var(--slate-400); }
+.disclaimer {
+  margin-top: 16px; padding: 12px; border-radius: 8px;
+  background: rgba(251, 191, 36, 0.1); border: 1px solid rgba(251, 191, 36, 0.25);
+  font-size: 11px; color: rgba(253, 230, 138, 0.9); display: flex; align-items: flex-start; gap: 8px; line-height: 1.5;
+}
+@media (min-width: 768px) { .disclaimer { font-size: 12px; } }
+.disclaimer .warn { color: var(--amber); font-weight: 700; }
+
+.tabs-section { margin-top: 20px; }
+.tabs-nav { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--slate-800); padding-bottom: 8px; overflow-x: auto; }
+.tab-btn {
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 8px;
+  font-size: 14px; font-weight: 600; white-space: nowrap; border: 1px solid transparent; background: transparent;
+  color: var(--slate-400); cursor: pointer; transition: all 0.15s;
+}
+.tab-btn:hover { color: var(--slate-200); background: rgba(30, 41, 59, 0.5); }
+.tab-btn.active { background: rgba(16, 185, 129, 0.2); color: var(--emerald-soft); border-color: rgba(16, 185, 129, 0.4); }
+.tab-num { width: 20px; height: 20px; border-radius: 50%; font-size: 12px; font-family: 'JetBrains Mono', monospace; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.tab-num.green { background: rgba(16, 185, 129, 0.3); color: var(--emerald-soft); }
+.tab-num.teal { background: rgba(45, 212, 191, 0.3); color: var(--teal-soft); }
+.tab-num.blue { background: rgba(59, 130, 246, 0.3); color: var(--blue-soft); }
+.tab-num.purple { background: rgba(168, 85, 247, 0.3); color: var(--purple-soft); }
+.tab-panel { padding: 20px 24px; margin-top: 16px; }
+
+.cmp-head { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 12px; }
+@media (min-width: 640px) { .cmp-head { flex-direction: row; align-items: center; } }
+.cmp-title { font-size: 16px; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cmp-desc { font-size: 12px; color: var(--slate-400); margin-top: 4px; }
+.cmp-banner {
+  margin-top: 16px; padding: 16px; border-radius: 12px;
+  background: linear-gradient(90deg, rgba(16, 185, 129, 0.1) 0%, rgba(45, 212, 191, 0.05) 60%, transparent 100%);
+  border: 1px solid rgba(52, 211, 153, 0.3); font-size: 12px; color: var(--slate-300);
+  display: flex; align-items: flex-start; gap: 12px; line-height: 1.6;
+}
+@media (min-width: 768px) { .cmp-banner { font-size: 14px; } }
+.cmp-banner svg { width: 16px; height: 16px; color: var(--emerald); flex-shrink: 0; margin-top: 2px; }
+.cmp-banner strong { color: var(--emerald-soft); }
+.legend {
+  margin-top: 16px; padding: 12px; border-radius: 8px; background: rgba(15, 23, 42, 0.6);
+  border: 1px solid var(--slate-800); display: flex; flex-wrap: wrap; align-items: center; gap: 16px; font-size: 12px;
+}
+.legend-item { display: flex; align-items: center; gap: 6px; }
+.swatch { width: 12px; height: 12px; border-radius: 3px; border-bottom: 2px solid; flex-shrink: 0; }
+.swatch.kept { background: rgba(16, 185, 129, 0.2); border-color: var(--green); }
+.swatch.removed { background: rgba(244, 63, 94, 0.2); border-color: var(--rose); }
+.legend-item .kept-text { color: var(--emerald); font-weight: 500; }
+.legend-item .removed-text { color: var(--rose); font-weight: 500; }
+.legend-note { color: var(--slate-500); margin-left: auto; }
+@media (max-width: 640px) { .legend-note { display: none; } }
+.empty-state { padding: 48px 0; text-align: center; color: var(--slate-500); font-size: 14px; }
+.cmp-grid { display: grid; grid-template-columns: 1fr; gap: 24px; margin-top: 20px; }
+@media (min-width: 1024px) { .cmp-grid { grid-template-columns: 1fr 1fr 1fr; } }
+.cmp-col-title { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--slate-400); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+.cmp-col-scroll { margin-top: 8px; padding: 12px; border-radius: 12px; max-height: 560px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+.cmp-col-scroll.original { background: #0d1019; border: 1px solid var(--slate-800); }
+.cmp-col-scroll.compressed { background: #0a1314; border: 1px solid rgba(52, 211, 153, 0.3); }
+.cmp-col-scroll.removed { background: #141016; border: 1px solid rgba(244, 63, 94, 0.25); }
+.cmp-col-scroll .none { font-size: 12px; color: var(--slate-500); font-style: italic; text-align: center; padding: 16px 0; }
+.s-card { border-radius: 8px; border: 1px solid; padding: 12px; transition: all 0.15s; }
+.s-card.s-kept { background: rgba(16, 185, 129, 0.05); border-color: rgba(52, 211, 153, 0.25); }
+.s-card.s-removed { background: rgba(244, 63, 94, 0.05); border-color: rgba(244, 63, 94, 0.25); }
+.s-row { display: flex; align-items: flex-start; gap: 10px; }
+.s-idx { width: 20px; height: 20px; border-radius: 6px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; font-family: 'JetBrains Mono', monospace; margin-top: 2px; }
+.s-idx.s-idx-kept { background: rgba(16, 185, 129, 0.15); color: var(--emerald-soft); }
+.s-idx.s-idx-removed { background: rgba(244, 63, 94, 0.15); color: var(--rose); }
+.s-body { flex: 1; min-width: 0; }
+.s-text { font-size: 12px; line-height: 1.6; color: var(--slate-200); }
+@media (min-width: 768px) { .s-text { font-size: 14px; } }
+.s-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.s-score { font-size: 10px; font-family: 'JetBrains Mono', monospace; padding: 2px 6px; border-radius: 4px; font-weight: 600; }
+.s-score.sc-kept { background: rgba(16, 185, 129, 0.15); color: var(--emerald-soft); }
+.s-score.sc-removed { background: rgba(244, 63, 94, 0.15); color: var(--rose); }
+.s-bar { flex: 1; height: 4px; background: var(--slate-800); border-radius: 999px; overflow: hidden; min-width: 40px; }
+.s-bar .fill { display: block; height: 100%; border-radius: 999px; }
+.s-bar .fill.fill-emerald { background: var(--emerald); }
+.s-bar .fill.fill-rose { background: var(--rose); }
+.s-reason { font-size: 10px; font-family: 'JetBrains Mono', monospace; text-transform: uppercase; letter-spacing: 0.03em; }
+
+.stepper { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 16px; }
+@media (min-width: 640px) { .stepper { grid-template-columns: repeat(4, 1fr); } }
+.step-card { padding: 12px; border-radius: 8px; background: var(--slate-900); border: 1px solid var(--slate-800); }
+.step-card .step-name { color: var(--slate-400); font-weight: 600; font-size: 12px; }
+.step-card .step-val { font-size: 18px; font-weight: 700; margin-top: 4px; font-family: 'JetBrains Mono', monospace; }
+.step-card .step-sub { font-size: 11px; color: var(--slate-500); }
+.table-wrap { overflow-x: auto; margin-top: 16px; }
+table.tbl { width: 100%; text-align: left; font-size: 12px; border-collapse: collapse; }
+.tbl thead th { padding: 10px 12px; border-bottom: 1px solid var(--slate-800); color: var(--slate-400); font-weight: 600; white-space: nowrap; }
+.tbl thead th.col-num { width: 48px; }
+.tbl thead th.col-score { width: 112px; }
+.tbl thead th.col-decision { width: 132px; }
+.tbl tbody tr { border-bottom: 1px solid rgba(30, 41, 59, 0.6); }
+.tbl tbody tr.row-kept { background: rgba(16, 185, 129, 0.05); }
+.tbl tbody tr.row-removed { background: rgba(244, 63, 94, 0.05); }
+.tbl tbody tr.row-removed:hover { background: rgba(244, 63, 94, 0.1); }
+.tbl tbody td { padding: 12px; vertical-align: top; }
+.tbl tbody td.num { font-family: 'JetBrains Mono', monospace; color: var(--slate-500); white-space: nowrap; }
+.tbl tbody td.text { color: var(--slate-200); line-height: 1.6; }
+.tbl tbody td.score { font-family: 'JetBrains Mono', monospace; white-space: nowrap; }
+.tbl tbody td.score .hi { color: var(--emerald); font-weight: 600; }
+.tbl tbody td.score .lo { color: var(--slate-500); }
+.tbl .empty-cell { text-align: center; padding: 32px 0 !important; color: var(--slate-500); }
+.badge-decision { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-family: 'JetBrains Mono', monospace; padding: 2px 8px; border-radius: 4px; font-weight: 600; white-space: nowrap; }
+.badge-decision svg { width: 12px; height: 12px; }
+
+.chunk-card { padding: 16px; border-radius: 12px; background: rgba(15, 23, 42, 0.8); border: 1px solid var(--slate-800); }
+.chunk-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 12px; }
+.chunk-tag { padding: 2px 8px; border-radius: 4px; background: rgba(59, 130, 246, 0.2); color: var(--blue); font-family: 'JetBrains Mono', monospace; font-weight: 600; font-size: 11px; }
+.chunk-id { color: var(--slate-400); font-family: 'JetBrains Mono', monospace; font-size: 11px; }
+.chunk-score { font-family: 'JetBrains Mono', monospace; color: var(--emerald); font-size: 12px; }
+.chunk-body { margin-top: 8px; font-size: 12px; line-height: 1.7; color: var(--slate-300); white-space: pre-wrap; }
+@media (min-width: 768px) { .chunk-body { font-size: 14px; } }
+.chunks-list { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
+
+.stats2 { display: grid; grid-template-columns: 1fr; gap: 24px; margin-top: 16px; }
+@media (min-width: 1024px) { .stats2 { grid-template-columns: 1fr 1fr; } }
+.prog-row { margin-bottom: 16px; }
+.prog-top { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 6px; }
+.prog-bar { width: 100%; height: 12px; background: var(--slate-800); border-radius: 999px; overflow: hidden; }
+.prog-bar .fill { height: 100%; border-radius: 999px; transition: width 0.5s ease; }
+.prog-bar .fill.fill-blue { background: var(--blue); }
+.prog-bar .fill.fill-emerald { background: var(--emerald); }
+.cost-card { padding: 16px; border-radius: 12px; background: rgba(15, 23, 42, 0.9); border: 1px solid var(--slate-800); }
+.cost-card .cost-title { font-size: 12px; font-weight: 600; color: var(--slate-300); }
+.cost-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding-top: 4px; }
+.cost-grid .cost-label { font-size: 11px; color: var(--slate-400); }
+.cost-grid .cost-value { font-size: 16px; font-weight: 700; font-family: 'JetBrains Mono', monospace; }
+.lat-row { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 10px; }
+.lat-row.total { padding-top: 8px; border-top: 1px solid var(--slate-800); font-weight: 600; color: #fff; }
+.ab-card { margin-top: 16px; padding: 16px; border-radius: 12px; background: rgba(251, 191, 36, 0.1); border: 1px solid rgba(251, 191, 36, 0.3); font-size: 12px; }
+.ab-card .ab-title { font-weight: 600; color: var(--amber); }
+.ab-card .ab-row { display: flex; justify-content: space-between; font-family: 'JetBrains Mono', monospace; color: var(--slate-300); padding: 2px 0; }
+.ab-card .ab-row .gain { color: var(--emerald); font-weight: 700; }
+.ab-card .ab-foot { padding-top: 8px; border-top: 1px solid rgba(251, 191, 36, 0.2); color: var(--emerald); font-weight: 600; }
+
+.site-footer { margin-top: 20px; padding-top: 24px; border-top: 1px solid var(--slate-800); display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--slate-500); }
+@media (min-width: 640px) { .site-footer { flex-direction: row; } }
+.footer-links { display: flex; align-items: center; gap: 16px; }
+.footer-links a { color: var(--slate-500); text-decoration: none; transition: color 0.15s; }
+.footer-links a:hover { color: var(--emerald); }
+
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- ============ 1. HEADER & NAV ============ -->
+  <header class="site-header">
+    <div class="brand">
+      <div class="logo-badge">
+        <div class="logo-inner">
+          <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+      </div>
+      <div>
+        <div class="brand-row">
+          <h1 class="brand-title">Token<span class="emerald">Diet</span></h1>
+          <span class="badge-green pill-badge">RAG Engine</span>
+        </div>
+        <p class="tagline">Sentence-Level Token Compression &amp; Latency Optimizer</p>
+      </div>
+    </div>
+
+    <div class="status-pills">
+      <div class="pill"><span class="dot live-indicator" id="apiDot"></span>API: <strong id="apiStatus">CONNECTED</strong></div>
+      <div class="pill mono">Model: <span class="blue" id="modelName">gpt-4o-mini</span></div>
+      <div class="pill mono">Tokenizer: <span class="purple" id="tokenizerName">gpt-4o (BPE)</span></div>
+    </div>
+  </header>
+
+  <!-- Connection banner (shown when backend unreachable) -->
+  <div class="conn-banner" id="connBanner" hidden>
+    <span>&#9888;</span>
+    <span id="connBannerText"></span>
+  </div>
+
+  <!-- ============ 2. KNOWLEDGE BASE BAR ============ -->
+  <section class="glass-panel kb-panel">
+    <div class="kb-row">
+      <div class="kb-title">
+        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><ellipse cx="12" cy="5" rx="9" ry="3" stroke-width="2"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3" stroke-width="2"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" stroke-width="2"/></svg>
+        <span class="kb-label">Knowledge Base:</span>
+        <span class="kb-count" id="docCount">0 docs indexed</span>
+      </div>
+
+      <div class="kb-actions">
+        <span class="label">Load Preset:</span>
+        <span id="presetBtns"></span>
+        <input type="file" id="fileInput" accept=".txt,.md,.json,.csv" hidden>
+        <button type="button" class="upload-btn" id="uploadBtn">
+          <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          Upload .txt / .md
+        </button>
+        <button type="button" class="clear-btn" id="clearBtn" title="Clear all stored documents" hidden>Clear</button>
+      </div>
+    </div>
+
+    <div class="upload-msg" id="uploadMsg" hidden>
+      <div class="msg-left">
+        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <span id="uploadMsgText"></span>
+      </div>
+      <button type="button" class="dismiss" id="dismissMsg" aria-label="Dismiss">&#10005;</button>
+    </div>
+  </section>
+
+  <!-- ============ 3. HERO STATS BAR ============ -->
+  <section class="stats-grid">
+
+    <div class="glass-panel glass-panel-glow stat-card">
+      <div class="stat-header"><span>Tokens Saved</span>
+        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" class="text-emerald"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.879 16.121A3 3 0 1012.015 11L11 14H9c0 .768.293 1.536.879 2.121z"/></svg>
+      </div>
+      <div class="stat-body">
+        <div class="stat-value text-emerald glow-text-green mono" id="stTokens">&mdash;</div>
+        <div class="stat-sub" id="stTokensSub">Run query to compute</div>
+      </div>
+      <div class="stat-bar"><div class="fill" id="stTokensBar" style="width:0%"></div></div>
+    </div>
+
+    <div class="glass-panel stat-card">
+      <div class="stat-header"><span>Compression %</span>
+        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" class="text-teal"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div class="stat-body">
+        <div class="stat-value text-teal mono" id="stCompress">&mdash;</div>
+        <div class="stat-sub" id="stCompressSub">Sentence filtering</div>
+      </div>
+      <div class="stat-foot text-teal" id="stCompressRatio">Run query to compute</div>
+    </div>
+
+    <div class="glass-panel stat-card">
+      <div class="stat-header"><span>Latency Saved</span>
+        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" class="text-amber"><circle cx="12" cy="12" r="10" stroke-width="2"/><polyline points="12 6 12 12 16 14" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div class="stat-body">
+        <div class="stat-value text-amber mono" id="stLatency">&mdash;</div>
+        <div class="stat-sub" id="stLatencySub">Enable A/B compare to measure</div>
+      </div>
+      <div class="stat-foot" id="stLatencyFoot">A/B compare enabled</div>
+    </div>
+
+    <div class="glass-panel stat-card">
+      <div class="stat-header"><span>Original Tokens</span>
+        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" class="text-blue"><polygon points="12 2 2 7 12 12 22 7 12 2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><polyline points="2 17 12 22 22 17" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><polyline points="2 12 12 17 22 12" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div class="stat-body">
+        <div class="stat-value text-blue mono" id="stOriginal">&mdash;</div>
+        <div class="stat-sub">Pre-compression retrieved</div>
+      </div>
+      <div class="stat-foot text-blue" id="stOriginalFoot">Top-5 vector search</div>
+    </div>
+
+    <div class="glass-panel stat-card">
+      <div class="stat-header"><span>Compressed Tokens</span>
+        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" class="text-purple"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
+      </div>
+      <div class="stat-body">
+        <div class="stat-value text-purple mono" id="stCompressed">&mdash;</div>
+        <div class="stat-sub">Sent to LLM context</div>
+      </div>
+      <div class="stat-foot text-purple" id="stCompressedFoot">Filtered prompt payload</div>
+    </div>
+  </section>
+
+  <!-- ============ 4. QUESTION & RAG QUERY ============ -->
+  <section class="glass-panel q-panel">
+    <div class="q-header">
+      <div class="q-title">
+        <span class="step-badge">1</span>
+        <h2>Question &amp; RAG Query</h2>
+      </div>
+
+      <div class="q-controls">
+        <div class="level-control">
+          <span class="ctrl-label">Compression</span>
+          <div class="seg" id="segLevel">
+            <button type="button" class="seg-btn" data-level="low" title="Keep more context, minimal reduction">Low</button>
+            <button type="button" class="seg-btn" data-level="balanced" title="Default trade-off between context and tokens">Balanced</button>
+            <button type="button" class="seg-btn" data-level="aggressive" title="Maximum reduction, keeps only high-relevance sentences">Aggressive</button>
+          </div>
+        </div>
+
+        <div class="toggle-stack">
+          <label class="switch-row">
+            <input type="checkbox" id="cmpToggle" class="switch-input">
+            <span class="switch"></span>
+            <span>A/B Compare (With vs Without Compression)</span>
+          </label>
+          <label class="switch-row">
+            <input type="checkbox" id="evlToggle" class="switch-input">
+            <span class="switch purple"></span>
+            <span class="txt-purple">Evaluation Mode (Original vs Compressed)</span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <form id="askForm">
+      <div class="textarea-wrap">
+        <textarea id="questionInput" rows="3" placeholder="Ask a question grounded in the ingested documents...">What is the exact return window and refund process for international electronics purchases?</textarea>
+        <div class="textarea-actions">
+          <span class="cta-hint">Ctrl + Enter</span>
+          <button type="submit" class="ask-btn" id="askBtn">
+            <span id="askBtnIcon"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <span id="askBtnText">Run Optimization</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="preset-chips">
+        <span class="label">Sample Questions:</span>
+        <span id="chipList"></span>
+      </div>
+    </form>
+
+    <div class="error-banner" id="errorBanner" hidden>
+      <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      <span id="errorText"></span>
+    </div>
+  </section>
+
+  <!-- ============ 5. FINAL LLM ANSWER (rendered by JS) ============ -->
+  <section class="glass-panel answer-panel" id="answerSection" hidden></section>
+
+  <!-- ============ EVALUATION MODE (rendered by JS) ============ -->
+  <section class="glass-panel eval-panel" id="evalSection" hidden></section>
+
+  <!-- ============ 6. DASHBOARD TABS ============ -->
+  <section class="tabs-section">
+    <div class="tabs-nav" id="tabsNav">
+      <button type="button" class="tab-btn" data-tab="comparison"><span class="tab-num green">4</span>Detailed Comparison</button>
+      <button type="button" class="tab-btn" data-tab="process"><span class="tab-num teal">3</span>Compression Process</button>
+      <button type="button" class="tab-btn" data-tab="chunks"><span class="tab-num blue">2</span>Retrieved Context</button>
+      <button type="button" class="tab-btn" data-tab="stats"><span class="tab-num purple">5/6</span>Token &amp; Latency Stats</button>
+    </div>
+    <div id="tabContent" class="tab-panel"></div>
+  </section>
+
+  <!-- ============ 7. FOOTER ============ -->
+  <footer class="site-footer">
+    <div>Token-Diet Engine &middot; Java 17 + Spring Boot 3.5 + JTokkit BPE</div>
+    <div class="footer-links">
+      <a href="http://localhost:8080/api/health" target="_blank" rel="noopener" id="healthLink">/api/health</a>
+    </div>
+  </footer>
+
+</div>
+<script>
+/* ============================================================
+   TOKEN-DIET STANDALONE FRONTEND — all JS inlined (no frameworks)
+   ============================================================ */
+
+/* ============================================================
+   CONFIG
+   Point API_BASE_URL at your running Token-Diet Spring Boot
+   backend (defaults to localhost:8080). All API calls below are
+   prefixed with it, so the dashboard works from file:// too.
+   ============================================================ */
+var API_BASE_URL = "http://localhost:8080";
+
+/* ---- inline SVG icon strings ---- */
+var ICON = {
+  zap: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  refresh: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>',
+  check: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>',
+  xcircle: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>',
+  sparkles: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>',
+  copy: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><rect x="9" y="9" width="13" height="13" rx="2" ry="2" stroke-width="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" stroke-width="2"/></svg>',
+  flame: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.879 16.121A3 3 0 1012.015 11L11 14H9c0 .768.293 1.536.879 2.121z"/></svg>',
+  clock: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><circle cx="12" cy="12" r="10" stroke-width="2"/><polyline points="12 6 12 12 16 14" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+};
+
+/* ---- helpers ---- */
+function $(id) { return document.getElementById(id); }
+function esc(s) {
+  if (s == null) return "";
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function fmt(n) {
+  if (n == null || isNaN(n)) return "0";
+  return Number(n).toLocaleString();
+}
+
+/* ---- app state (mirrors the React state of the original UI) ---- */
+var state = {
+  health: null,
+  backendUp: true,
+  documents: [],
+  presets: [],
+  selectedPreset: "ecommerce",
+  question: "What is the exact return window and refund process for international electronics purchases?",
+  compareMode: true,
+  evaluateMode: false,
+  compressionLevel: "balanced",
+  loading: false,
+  seeding: false,
+  askResult: null,
+  error: null,
+  activeTab: "comparison",
+  copied: false,
+  uploadMessage: null
+};
+
+/* fetch wrapper: prefixes API_BASE_URL, unwraps error bodies,
+   and reports a clear message when the backend is unreachable. */
+function api(path, opts) {
+  opts = opts || {};
+  var url = API_BASE_URL.replace(/\/+$/, "") + path;
+  return fetch(url, opts).then(function (res) {
+    if (!res.ok) {
+      return res.json().then(function (j) {
+        throw new Error((j && j.error) ? j.error : ("Server error " + res.status));
+      }, function () {
+        throw new Error("Server error " + res.status);
+      });
+    }
+    return res;
+  }).catch(function (err) {
+    var isConn = err instanceof TypeError ||
+      (err && err.message && /failed to fetch|networkerror|load failed/i.test(err.message));
+    if (isConn) {
+      state.backendUp = false;
+      renderConnection();
+      throw new Error("Cannot reach Token-Diet backend at " + API_BASE_URL + ". Start the Spring Boot server, then retry.");
+    }
+    throw err;
+  });
+}
+
+function setError(msg) { state.error = msg || null; renderError(); }
+function setLoading(v) { state.loading = v; renderAskButton(); renderPresetButtons(); }
+function setSeeding(v) { state.seeding = v; renderPresetButtons(); }
+function setUploadMessage(msg) { state.uploadMessage = msg || null; renderUploadMsg(); }
+function setAskResult(r) { state.askResult = r || null; }
+
+/* ---- data fetching ---- */
+function fetchHealth() {
+  return api("/api/health").then(function (res) { return res.json(); })
+    .then(function (data) {
+      state.backendUp = true;
+      state.health = data;
+      renderConnection();
+      renderStatsTabHealth();
+    })
+    .catch(function (err) { console.warn("Health check error:", err.message || err); });
+}
+
+function fetchDocuments() {
+  return api("/api/documents").then(function (res) { return res.json(); })
+    .then(function (data) {
+      state.documents = data || [];
+      renderKB();
+    })
+    .catch(function (err) { console.warn("Documents fetch error:", err.message || err); });
+}
+
+function fetchPresets() {
+  return api("/api/demo/presets").then(function (res) { return res.json(); })
+    .then(function (data) {
+      state.presets = data || [];
+      renderPresetButtons();
+      renderQuestionChips();
+    })
+    .catch(function (err) { console.warn("Presets fetch error:", err.message || err); });
+}
+
+/* ---- seed preset ---- */
+function handleSeedPreset(presetId) {
+  setSeeding(true);
+  setError(null);
+  return api("/api/demo/seed/" + encodeURIComponent(presetId), { method: "POST" })
+    .then(function (res) { return res.json(); })
+    .then(function (data) {
+      setUploadMessage("Indexed " + data.chunkCount + " chunks from preset '" + data.filename + "'");
+      return fetchDocuments();
+    })
+    .then(function () {
+      var preset = state.presets.find(function (p) { return p.id === presetId; });
+      if (preset && preset.sampleQuestion) {
+        state.question = preset.sampleQuestion;
+        $("questionInput").value = preset.sampleQuestion;
+      }
+    })
+    .catch(function (err) { setError(err.message); })
+    .finally(function () { setSeeding(false); });
+}
+
+/* ---- upload custom file ---- */
+function handleFileUpload(e) {
+  var file = e.target.files && e.target.files[0];
+  if (!file) return;
+  setLoading(true);
+  setError(null);
+  var formData = new FormData();
+  formData.append("file", file);
+  api("/api/documents/upload", { method: "POST", body: formData })
+    .then(function (res) { return res.json(); })
+    .then(function (data) {
+      setUploadMessage("Uploaded \"" + data.filename + "\" \u00B7 Generated " + data.chunkCount + " searchable chunks");
+      return fetchDocuments();
+    })
+    .catch(function (err) { setError(err.message); })
+    .finally(function () {
+      setLoading(false);
+      e.target.value = "";
+    });
+}
+
+/* ---- clear knowledge base ---- */
+function handleClearDocs() {
+  api("/api/documents", { method: "DELETE" })
+    .then(function () {
+      state.documents = [];
+      setAskResult(null);
+      setUploadMessage("Knowledge base cleared");
+      renderKB();
+      renderAnswer();
+      renderEval();
+      renderTabs();
+    })
+    .catch(function () { setError("Failed to clear documents"); });
+}
+
+/* ---- submit query to /api/ask ---- */
+function handleAsk(ev) {
+  if (ev) ev.preventDefault();
+  var q = state.question.trim();
+  if (!q) return;
+
+  if (state.documents.length === 0) {
+    return handleSeedPreset(state.selectedPreset).then(function () { runAsk(q); });
+  }
+  runAsk(q);
+}
+
+function runAsk(q) {
+  setLoading(true);
+  setError(null);
+  var body = JSON.stringify({
+    question: q,
+    compare: state.compareMode,
+    evaluate: state.evaluateMode,
+    compressionLevel: state.compressionLevel
+  });
+  api("/api/ask", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: body
+  })
+    .then(function (res) { return res.json(); })
+    .then(function (data) {
+      setAskResult(data);
+      renderAnswer();
+      renderEval();
+      renderStats();
+      renderTabs();
+    })
+    .catch(function (err) { setError(err.message); })
+    .finally(function () { setLoading(false); });
+}
+
+/* ---- copy answer to clipboard ---- */
+function handleCopyAnswer() {
+  var answer = state.askResult && state.askResult.answer;
+  if (!answer) return;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(answer);
+  } else {
+    var ta = document.createElement("textarea");
+    ta.value = answer;
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); } catch (e) {}
+    document.body.removeChild(ta);
+  }
+  state.copied = true;
+  renderAnswer();
+  setTimeout(function () { state.copied = false; renderAnswer(); }, 2000);
+}
+
+/* ============================================================
+   RENDER FUNCTIONS
+   ============================================================ */
+
+/* ---- header / connection ---- */
+function renderConnection() {
+  var dot = $("apiDot");
+  var status = $("apiStatus");
+  var banner = $("connBanner");
+  if (state.backendUp) {
+    dot.className = "dot live-indicator";
+    status.textContent = (state.health && state.health.status) ? state.health.status : "CONNECTED";
+    status.style.color = "#34d399";
+    banner.hidden = true;
+  } else {
+    dot.className = "dot offline";
+    status.textContent = "OFFLINE";
+    status.style.color = "#fb7185";
+    banner.hidden = false;
+    $("connBannerText").innerHTML = "Cannot reach the Token-Diet backend at <code>" + esc(API_BASE_URL) + "</code>. " +
+      "Start the Spring Boot server (<code>mvnw.cmd spring-boot:run</code>) and refresh. " +
+      "Until then, ingestion, retrieval and LLM queries will not work.";
+  }
+  var model = $("modelName");
+  if (state.health && state.health.llmModel) model.textContent = state.health.llmModel;
+  var tok = $("tokenizerName");
+  if (state.health && state.health.tokenizerModel) tok.textContent = state.health.tokenizerModel;
+}
+
+/* ---- knowledge base bar ---- */
+function renderKB() {
+  var count = state.documents.length;
+  $("docCount").textContent = count + " doc" + (count === 1 ? "" : "s") + " indexed";
+  $("clearBtn").hidden = count === 0;
+  renderPresetButtons();
+  renderUploadMsg();
+}
+
+function renderPresetButtons() {
+  var wrap = $("presetBtns");
+  wrap.innerHTML = state.presets.map(function (p) {
+    var active = state.selectedPreset === p.id;
+    return '<button type="button" class="preset-btn' + (active ? " active" : "") + '" data-preset="' + esc(p.id) + '"' +
+      (state.seeding || state.loading ? " disabled" : "") + '>' +
+      esc(String(p.title || p.id).split(" ")[0]) + " (" + esc(p.id) + ")</button>";
+  }).join("");
+}
+
+function renderUploadMsg() {
+  var box = $("uploadMsg");
+  if (state.uploadMessage) {
+    $("uploadMsgText").textContent = state.uploadMessage;
+    box.hidden = false;
+  } else {
+    box.hidden = true;
+  }
+}
+
+/* ---- hero stats ---- */
+function renderStats() {
+  var R = state.askResult;
+  var hasData = !!R;
+  var originalTokens = hasData ? (R.originalTokenCount || 0) : 0;
+  var compressedTokens = hasData ? (R.compressedTokenCount || 0) : 0;
+  var tokensSaved = hasData ? (R.tokensSaved || 0) : 0;
+  var compressionPct = hasData ? (R.compressionPercentage || 0) : 0;
+  var comparison = hasData ? R.comparison : null;
+
+  $("stTokens").textContent = hasData ? fmt(tokensSaved) : "\u2014";
+  $("stTokensSub").textContent = hasData ? (compressionPct + "% saved with Token-Diet") : "Run query to compute";
+  $("stTokensBar").style.width = (hasData ? Math.min(100, Math.max(0, compressionPct)) : 0) + "%";
+
+  $("stCompress").textContent = hasData ? (compressionPct + "%") : "\u2014";
+  $("stCompressSub").textContent = hasData ? "Context reduction" : "Sentence filtering";
+  $("stCompressRatio").textContent = hasData
+    ? "Ratio: " + (originalTokens > 0 ? (compressedTokens / originalTokens).toFixed(2) : "1.00") + "x"
+    : "Run query to compute";
+
+  var latVal = $("stLatency");
+  var latSub = $("stLatencySub");
+  var latFoot = $("stLatencyFoot");
+  if (hasData && comparison) {
+    var without = comparison.latencyWithoutCompressionMs || 0;
+    var withC = comparison.latencyWithCompressionMs || 0;
+    var diff = comparison.latencyDifferenceMs || 0;
+    latVal.className = "stat-value text-amber mono lg";
+    latVal.textContent = without + " ms \u2192 " + withC + " ms";
+    latSub.innerHTML = diff <= 0
+      ? '<span class="gain">\u26A1 ' + Math.abs(diff) + " ms faster (" + Math.round(Math.abs(diff) / Math.max(1, without) * 100) + "% speedup)</span>"
+      : '<span class="text-amber">+' + diff + " ms</span>";
+    latFoot.textContent = "LLM call: " + (R.llmLatencyMs || 0) + " ms";
+  } else if (hasData) {
+    latVal.className = "stat-value text-amber mono";
+    latVal.textContent = (R.latencyMs || 0) + " ms";
+    latSub.textContent = "End-to-end pipeline";
+    latFoot.textContent = "LLM call: " + (R.llmLatencyMs || 0) + " ms";
+  } else {
+    latVal.className = "stat-value text-amber mono dim";
+    latVal.textContent = "\u2014";
+    latSub.textContent = "Enable A/B compare to measure";
+    latFoot.textContent = "A/B compare enabled";
+  }
+
+  $("stOriginal").textContent = hasData ? fmt(originalTokens) : "\u2014";
+  $("stOriginalFoot").textContent = hasData
+    ? ((R.retrievedChunks && R.retrievedChunks.length) || 0) + " chunks fetched"
+    : "Top-5 vector search";
+
+  $("stCompressed").textContent = hasData ? fmt(compressedTokens) : "\u2014";
+  $("stCompressedFoot").textContent = hasData
+    ? ((R.sentenceEvaluations || []).filter(function (s) { return s.kept; }).length || 0) + " sentences kept"
+    : "Filtered prompt payload";
+}
+
+/* ---- stats tab header model line ---- */
+function renderStatsTabHealth() {
+  if (state.activeTab === "stats") renderTabs();
+}
+
+/* ---- question panel chrome ---- */
+function renderError() {
+  var box = $("errorBanner");
+  if (state.error) {
+    $("errorText").textContent = state.error;
+    box.hidden = false;
+  } else {
+    box.hidden = true;
+  }
+}
+
+function renderAskButton() {
+  var btn = $("askBtn");
+  var icon = $("askBtnIcon");
+  var text = $("askBtnText");
+  btn.disabled = state.loading || !state.question.trim();
+  if (state.loading) {
+    icon.innerHTML = '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" class="animate-spin"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>';
+    text.textContent = "Running Token-Diet...";
+  } else {
+    icon.innerHTML = ICON.zap;
+    text.textContent = "Run Optimization";
+  }
+}
+
+function renderLevels() {
+  var btns = document.querySelectorAll("#segLevel .seg-btn");
+  for (var i = 0; i < btns.length; i++) {
+    var on = btns[i].getAttribute("data-level") === state.compressionLevel;
+    btns[i].className = "seg-btn" + (on ? " active" : "");
+  }
+}
+
+function renderQuestionChips() {
+  var wrap = $("chipList");
+  wrap.innerHTML = state.presets.map(function (p) {
+    var q = p.sampleQuestion || "";
+    return '<button type="button" class="chip" data-chip="' + esc(p.id) + '">"' + esc(q.slice(0, 48)) + (q.length > 48 ? "..." : "") + '"</button>';
+  }).join("");
+}
+
+/* ---- final LLM answer section ---- */
+function renderAnswer() {
+  var sec = $("answerSection");
+  var R = state.askResult;
+  if (!R) { sec.hidden = true; sec.innerHTML = ""; return; }
+  sec.hidden = false;
+  var compressedTokens = R.compressedTokenCount || 0;
+  sec.innerHTML =
+    '<div class="answer-header">' +
+      '<div class="answer-title">' +
+        '<span class="step-badge purple">7</span>' +
+        '<span>Final LLM Answer</span>' +
+        '<span class="badges">' +
+          '<span class="badge-green badge-xs">Grounded in ' + compressedTokens + ' Compressed Tokens</span>' +
+          '<span class="badge-teal badge-xs" style="text-transform:uppercase">Level: ' + esc(state.compressionLevel) + '</span>' +
+        '</span>' +
+      '</div>' +
+      '<button type="button" class="copy-btn" id="copyBtn">' + ICON.copy + '<span>' + (state.copied ? "Copied!" : "Copy Answer") + '</span></button>' +
+    '</div>' +
+    '<div class="answer-box">' + esc(R.answer) + '</div>' +
+    '<div class="answer-foot">' +
+      '<div class="latency-inline">' +
+        'Retrieval: <strong class="text-blue">' + (R.retrievalLatencyMs || 0) + 'ms</strong> &bull; ' +
+        'Compression: <strong class="text-teal">' + (R.compressionLatencyMs || 0) + 'ms</strong> &bull; ' +
+        'LLM: <strong class="text-purple">' + (R.llmLatencyMs || 0) + 'ms</strong>' +
+      '</div>' +
+      '<div>Total End-to-End Latency: <strong class="mono" style="color:#fff">' + (R.latencyMs || 0) + 'ms</strong></div>' +
+    '</div>';
+  $("copyBtn").addEventListener("click", handleCopyAnswer);
+}
+
+/* ---- evaluation mode section ---- */
+function renderEval() {
+  var sec = $("evalSection");
+  var R = state.askResult;
+  if (!R || !R.evaluation) { sec.hidden = true; sec.innerHTML = ""; return; }
+  var ev = R.evaluation;
+  sec.hidden = false;
+  var diff = ev.latencyDifferenceMs || 0;
+  sec.innerHTML =
+    '<div class="eval-head">' +
+      '<div>' +
+        '<div class="eval-title"><span class="step-badge e">E</span>Evaluation Mode &mdash; Original vs Compressed</div>' +
+        '<p class="eval-desc">The same question answered from the full retrieved context and from Token-Diet\'s compressed context.</p>' +
+      '</div>' +
+      '<span class="badge-amber pill-badge">Experimental metrics</span>' +
+    '</div>' +
+    '<div class="eval-grid">' +
+      '<div><div class="eval-col-title"><span><span class="dot dot-blue"></span> Answer from Original Context</span><span class="mono text-blue">' + fmt(ev.originalTokenCount) + ' tokens</span></div>' +
+        '<div class="eval-box original">' + (ev.originalAnswer ? esc(ev.originalAnswer) : '<span class="empty">(empty)</span>') + '</div></div>' +
+      '<div><div class="eval-col-title"><span><span class="dot dot-emerald"></span> Answer from Compressed Context</span><span class="mono text-emerald">' + fmt(ev.compressedTokenCount) + ' tokens</span></div>' +
+        '<div class="eval-box compressed">' + (ev.compressedAnswer ? esc(ev.compressedAnswer) : '<span class="empty">(empty)</span>') + '</div></div>' +
+    '</div>' +
+    '<div class="eval-metrics">' +
+      '<div class="eval-tile"><div class="tile-label">Token Reduction</div><div class="tile-value text-emerald">' + fmt(ev.tokensSaved) + '</div><div class="tile-sub">' + fmt(ev.originalTokenCount) + ' \u2192 ' + fmt(ev.compressedTokenCount) + ' tokens</div></div>' +
+      '<div class="eval-tile"><div class="tile-label">Compression</div><div class="tile-value text-teal">' + (ev.compressionPercentage || 0) + '%</div><div class="tile-sub">context removed</div></div>' +
+      '<div class="eval-tile"><div class="tile-label">Latency</div><div class="tile-value text-amber lg">' + (ev.latencyWithoutCompressionMs || 0) + ' \u2192 ' + (ev.latencyWithCompressionMs || 0) + ' ms</div><div class="tile-sub">' +
+        (diff <= 0 ? Math.abs(diff) + ' ms faster with Token-Diet' : '+' + diff + ' ms overhead') + '</div></div>' +
+      '<div class="eval-tile sim"><div class="tile-label">Answer Similarity</div><div class="tile-value">' + (ev.answerSimilarity || 0) + '%</div><div class="tile-sub">content-token Jaccard overlap &mdash; experimental</div></div>' +
+    '</div>' +
+    '<div class="disclaimer"><span class="warn">\u26A0</span><span>Similarity is an experimental lexical heuristic, not human or LLM-graded evaluation. A lower score does not necessarily mean worse quality &mdash; the compressed answer may simply phrase the same facts differently. These metrics do not claim the two answers are identical.</span></div>';
+}
+
+/* ---- sentence card (used in Detailed Comparison) ---- */
+function sentenceCard(s, idx) {
+  var kept = !!s.kept;
+  var rawScore = typeof s.bm25Score === "number" ? s.bm25Score : 0;
+  var scorePct = Math.round(Math.max(0, Math.min(1, rawScore)) * 100);
+  var reason = String(s.reason || (kept ? "kept" : "removed")).replace(/_/g, " ").toUpperCase();
+  var cls = kept ? "s-kept" : "s-removed";
+  var score = rawScore.toFixed(2);
+  return '<div class="s-card ' + cls + '">' +
+    '<div class="s-row">' +
+      '<span class="s-idx ' + (kept ? "s-idx-kept" : "s-idx-removed") + '">' + (idx + 1) + '</span>' +
+      '<div class="s-body">' +
+        '<p class="s-text">' + esc(s.text) + '</p>' +
+        '<div class="s-meta">' +
+          '<span class="s-score ' + (kept ? "sc-kept" : "sc-removed") + '">Score ' + score + '</span>' +
+          '<span class="s-bar"><span class="fill ' + (kept ? "fill-emerald" : "fill-rose") + '" style="width:' + scorePct + '%"></span></span>' +
+          '<span class="s-reason ' + (kept ? "text-emerald" : "text-rose") + '">' + esc(reason) + '</span>' +
+        '</div>' +
+      '</div>' +
+    '</div>' +
+  '</div>';
+}
+
+/* ---- tab navigation ---- */
+function renderTabNav() {
+  var tabs = ["comparison", "process", "chunks", "stats"];
+  var labels = {
+    comparison: "Detailed Comparison",
+    process: "Compression Process",
+    chunks: "Retrieved Context",
+    stats: "Token & Latency Stats"
+  };
+  var nums = { comparison: "4", process: "3", chunks: "2", stats: "5/6" };
+  var colors = { comparison: "green", process: "teal", chunks: "blue", stats: "purple" };
+  $("tabsNav").innerHTML = tabs.map(function (t) {
+    return '<button type="button" class="tab-btn' + (state.activeTab === t ? " active" : "") + '" data-tab="' + t + '">' +
+      '<span class="tab-num ' + colors[t] + '">' + nums[t] + '</span>' + labels[t] + '</button>';
+  }).join("");
+}
+
+/* ---- tab content ---- */
+function renderTabs() {
+  renderTabNav();
+  var R = state.askResult;
+  var hasData = !!R;
+  var sentences = (R && R.sentenceEvaluations) || [];
+  var keptS = sentences.filter(function (s) { return s.kept; });
+  var removedS = sentences.filter(function (s) { return !s.kept; });
+  var originalTokens = hasData ? (R.originalTokenCount || 0) : 0;
+  var compressedTokens = hasData ? (R.compressedTokenCount || 0) : 0;
+  var tokensSaved = hasData ? (R.tokensSaved || 0) : 0;
+  var compressionPct = hasData ? (R.compressionPercentage || 0) : 0;
+  var comparison = hasData ? R.comparison : null;
+  var health = state.health || {};
+
+  if (state.activeTab === "comparison") {
+    var banner = hasData
+      ? '<div class="cmp-banner">' + ICON.sparkles + '<span><strong>Token-Diet selected high-relevance sentences and removed low-relevance, redundant or excess context before sending it to the LLM.</strong> ' +
+        removedS.length + ' of ' + sentences.length + ' sentences dropped &mdash; ' + compressionPct + '% of tokens removed while keeping what the answer needs. <span class="mono" style="text-transform:uppercase;color:var(--teal-soft)">(' + esc(state.compressionLevel) + ' level)</span></span></div>'
+      : "";
+    var body = !hasData
+      ? '<div class="empty-state">No query run yet. Enter a question and click "Run Optimization" above to see exactly which sentences Token-Diet keeps and removes.</div>'
+      : '<div class="cmp-grid">' +
+          '<div><div class="cmp-col-title"><span>Original Context</span><span class="mono text-blue">' + fmt(originalTokens) + ' tokens</span></div>' +
+            '<div class="cmp-col-scroll original">' + (sentences.length === 0 ? '<div class="none">No sentences retrieved</div>' : sentences.map(sentenceCard).join("")) + '</div></div>' +
+          '<div><div class="cmp-col-title"><span>Compressed Context</span><span class="mono text-emerald">' + fmt(compressedTokens) + ' tokens (' + fmt(tokensSaved) + ' saved)</span></div>' +
+            '<div class="cmp-col-scroll compressed">' + (keptS.length === 0 ? '<div class="none">No sentences kept</div>' : keptS.map(sentenceCard).join("")) + '</div></div>' +
+          '<div><div class="cmp-col-title"><span>Removed Content</span><span class="mono text-rose">' + removedS.length + ' sentences</span></div>' +
+            '<div class="cmp-col-scroll removed">' + (removedS.length === 0 ? '<div class="none">Nothing removed</div>' : removedS.map(sentenceCard).join("")) + '</div></div>' +
+        '</div>';
+    $("tabContent").innerHTML =
+      '<div class="glass-panel tab-panel">' +
+        '<div class="cmp-head"><div><div class="cmp-title"><span>Detailed Context Comparison</span>' +
+          '<span class="badge-green badge-xs">' + (hasData ? keptS.length + " Kept / " + removedS.length + " Removed" : "0 Sentences") + '</span></div>' +
+          '<p class="cmp-desc">Every sentence from the retrieved context, with the BM25 relevance score Token-Diet used to decide whether to keep or remove it.</p></div></div>' +
+        banner +
+        '<div class="legend">' +
+          '<div class="legend-item"><span class="swatch kept"></span><span class="kept-text">Kept &mdash; relevant &amp; unique (above BM25 threshold)</span></div>' +
+          '<div class="legend-item"><span class="swatch removed"></span><span class="removed-text">Removed &mdash; low relevance, redundant, or excess (capped)</span></div>' +
+          '<div class="legend-note">Higher score = stronger match to the query</div>' +
+        '</div>' +
+        body +
+      '</div>';
+    return;
+  }
+
+  if (state.activeTab === "process") {
+    var rows = sentences.length === 0
+      ? '<tr><td colspan="4" class="empty-cell">No compression evaluation data available yet.</td></tr>'
+      : sentences.map(function (s, idx) {
+          var kept = !!s.kept;
+          var badge;
+          if (kept) {
+            badge = '<span class="badge-decision badge-green">' + ICON.check + (s.reason === "fallback" ? "KEPT (FALLBACK)" : "KEPT") + '</span>';
+          } else if (s.reason === "redundant") {
+            badge = '<span class="badge-decision badge-amber">' + ICON.xcircle + 'REDUNDANT</span>';
+          } else if (s.reason === "capped") {
+            badge = '<span class="badge-decision badge-blue">' + ICON.xcircle + 'CAPPED (EXCESS)</span>';
+          } else {
+            badge = '<span class="badge-decision badge-red">' + ICON.xcircle + 'LOW RELEVANCE</span>';
+          }
+          var score = (typeof s.bm25Score === "number" ? s.bm25Score : 0);
+          return '<tr class="' + (kept ? "row-kept" : "row-removed") + '">' +
+            '<td class="num">' + (idx + 1) + '</td>' +
+            '<td class="text">' + esc(s.text) + '</td>' +
+            '<td class="score"><span class="' + (score >= 0.1 ? "hi" : "lo") + '">' + score.toFixed(4) + '</span></td>' +
+            '<td>' + badge + '</td></tr>';
+        }).join("");
+    $("tabContent").innerHTML =
+      '<div class="glass-panel tab-panel">' +
+        '<div><div class="cmp-title"><span>Sentence Scoring &amp; Filtering Pipeline</span><span class="badge-blue badge-xs">' + sentences.length + ' Sentences Evaluated</span></div>' +
+        '<p class="cmp-desc">Each sentence is independently scored with BM25 against the query terms and checked for token-set Jaccard overlap.</p></div>' +
+        '<div class="stepper">' +
+          '<div class="step-card"><div class="step-name">1. Sentence Splitting</div><div class="step-val" style="color:#fff">' + sentences.length + '</div><div class="step-sub">Regex boundary rules</div></div>' +
+          '<div class="step-card"><div class="step-name">2. BM25 Scorer</div><div class="step-val text-teal">&ge; 0.10</div><div class="step-sub">Min relevance cutoff</div></div>' +
+          '<div class="step-card"><div class="step-name">3. Redundancy Filter</div><div class="step-val text-amber">&lt; 0.75</div><div class="step-sub">Jaccard token similarity</div></div>' +
+          '<div class="step-card"><div class="step-name">4. Kept Sentences</div><div class="step-val text-emerald">' + keptS.length + '</div><div class="step-sub">Preserved in sequence</div></div>' +
+        '</div>' +
+        '<div class="table-wrap"><table class="tbl"><thead><tr><th class="col-num">#</th><th>Sentence Text</th><th class="col-score">BM25 Score</th><th class="col-decision">Decision</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '</div>';
+    return;
+  }
+
+  if (state.activeTab === "chunks") {
+    var chunks = (R && R.retrievedChunks) || [];
+    var chunkBody = (!hasData || chunks.length === 0)
+      ? '<div class="empty-state">No chunks retrieved yet. Submit a query to see the retrieved context chunks.</div>'
+      : '<div class="chunks-list">' + chunks.map(function (chunk, idx) {
+          return '<div class="chunk-card"><div class="chunk-head"><div style="display:flex;align-items:center;gap:8px">' +
+            '<span class="chunk-tag">Chunk #' + (idx + 1) + '</span>' +
+            '<span class="chunk-id">ID: ' + esc(String(chunk.chunkId || "").slice(0, 8)) + '...</span></div>' +
+            '<div class="chunk-score">Cosine Score: <strong>' + (chunk.similarityScore ? Number(chunk.similarityScore).toFixed(4) : "N/A") + '</strong></div></div>' +
+            '<div class="chunk-body">' + esc(chunk.text) + '</div></div>';
+        }).join("") + '</div>';
+    $("tabContent").innerHTML =
+      '<div class="glass-panel tab-panel">' +
+        '<div><div class="cmp-title"><span>Vector Search Retrieved Chunks</span><span class="badge-blue badge-xs">Top-5 In-Memory Cosine Similarity</span></div>' +
+        '<p class="cmp-desc">Raw chunks retrieved from the InMemoryVectorStore before sentence-level Token-Diet compression.</p></div>' +
+        chunkBody +
+      '</div>';
+    return;
+  }
+
+  if (state.activeTab === "stats") {
+    var latBody = hasData
+      ? '<div>' +
+          '<div class="lat-row"><span style="color:var(--slate-300)">Vector Retrieval (Top-5 Chunks):</span><span class="mono text-blue" style="font-weight:700">' + (R.retrievalLatencyMs || 0) + ' ms</span></div>' +
+          '<div class="lat-row"><span style="color:var(--slate-300)">Token-Diet Compression:</span><span class="mono text-teal" style="font-weight:700">' + (R.compressionLatencyMs || 0) + ' ms</span></div>' +
+          '<div class="lat-row"><span style="color:var(--slate-300)">LLM Inference:</span><span class="mono text-purple" style="font-weight:700">' + (R.llmLatencyMs || 0) + ' ms</span></div>' +
+          '<div class="lat-row total"><span>Total Pipeline Latency:</span><span class="mono text-emerald">' + (R.latencyMs || 0) + ' ms</span></div>' +
+        '</div>'
+        + (comparison ? '<div class="ab-card"><div class="ab-title">A/B Baseline Comparison:</div>' +
+            '<div class="ab-row"><span>Without Compression:</span><span>' + (comparison.latencyWithoutCompressionMs || 0) + ' ms</span></div>' +
+            '<div class="ab-row"><span>With Token-Diet:</span><span class="gain">' + (comparison.latencyWithCompressionMs || 0) + ' ms</span></div>' +
+            '<div class="ab-foot">' + ((comparison.latencyDifferenceMs || 0) <= 0 ? 'Reduced latency by ' + Math.abs(comparison.latencyDifferenceMs || 0) + ' ms' : 'Overhead difference: +' + (comparison.latencyDifferenceMs || 0) + ' ms') + '</div></div>'
+          : '')
+      : '<div class="empty-state">Run a query to measure live latency stats.</div>';
+    var progCompressedPct = originalTokens > 0 ? (compressedTokens / originalTokens * 100) : 0;
+    $("tabContent").innerHTML =
+      '<div class="stats2">' +
+        '<div class="glass-panel tab-panel">' +
+          '<div><div class="cmp-title"><span style="display:inline-flex;align-items:center;gap:8px">' + ICON.flame + '<span>Token Statistics</span></span></div>' +
+          '<p class="cmp-desc">Accurate OpenAI BPE token counts via JTokkit (tiktoken), model: <span class="mono text-purple">' + esc(health.tokenizerModel || "gpt-4o") + '</span>.</p></div>' +
+          '<div style="margin-top:16px">' +
+            '<div class="prog-row"><div class="prog-top"><span style="color:var(--slate-400)">Original Prompt Context:</span><span class="mono text-blue" style="font-weight:700">' + fmt(originalTokens) + ' tokens</span></div><div class="prog-bar"><div class="fill fill-blue" style="width:100%"></div></div></div>' +
+            '<div class="prog-row"><div class="prog-top"><span style="color:var(--slate-400)">Compressed Token-Diet Context:</span><span class="mono text-emerald" style="font-weight:700">' + fmt(compressedTokens) + ' tokens</span></div><div class="prog-bar"><div class="fill fill-emerald" style="width:' + progCompressedPct + '%"></div></div></div>' +
+          '</div>' +
+          '<div class="cost-card"><div class="cost-title">Estimated Cost Savings (100k queries)</div><div class="cost-grid">' +
+            '<div><div class="cost-label">GPT-4o Input ($2.50 / 1M)</div><div class="cost-value text-emerald">$' + ((tokensSaved * 100000 / 1000000) * 2.50).toFixed(2) + '</div></div>' +
+            '<div><div class="cost-label">GPT-4o-mini ($0.15 / 1M)</div><div class="cost-value text-teal">$' + ((tokensSaved * 100000 / 1000000) * 0.15).toFixed(2) + '</div></div>' +
+          '</div></div>' +
+        '</div>' +
+        '<div class="glass-panel tab-panel">' +
+          '<div><div class="cmp-title"><span style="display:inline-flex;align-items:center;gap:8px">' + ICON.clock + '<span>Latency Breakdown</span></span></div>' +
+          '<p class="cmp-desc">Exact execution milliseconds measured with System.nanoTime() on the backend.</p></div>' +
+          '<div style="margin-top:16px">' + latBody + '</div>' +
+        '</div>' +
+      '</div>';
+  }
+}
+
+/* ============================================================
+   EVENT WIRING + INIT
+   ============================================================ */
+function init() {
+  var qInput = $("questionInput");
+
+  /* textarea keeps its own value; mirror into state */
+  qInput.addEventListener("input", function () { state.question = qInput.value; renderAskButton(); });
+  qInput.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); handleAsk(); }
+  });
+
+  $("cmpToggle").addEventListener("change", function (e) { state.compareMode = e.target.checked; });
+  $("evlToggle").addEventListener("change", function (e) { state.evaluateMode = e.target.checked; });
+
+  $("askForm").addEventListener("submit", handleAsk);
+
+  /* compression level segmented control */
+  $("segLevel").addEventListener("click", function (e) {
+    var btn = e.target.closest(".seg-btn");
+    if (!btn) return;
+    state.compressionLevel = btn.getAttribute("data-level");
+    renderLevels();
+    renderAnswer();
+  });
+
+  /* tabs navigation (event delegation) */
+  $("tabsNav").addEventListener("click", function (e) {
+    var btn = e.target.closest(".tab-btn");
+    if (!btn) return;
+    state.activeTab = btn.getAttribute("data-tab");
+    renderTabs();
+  });
+
+  /* preset load buttons (event delegation) */
+  $("presetBtns").addEventListener("click", function (e) {
+    var btn = e.target.closest(".preset-btn");
+    if (!btn || btn.disabled) return;
+    state.selectedPreset = btn.getAttribute("data-preset");
+    renderPresetButtons();
+    handleSeedPreset(state.selectedPreset);
+  });
+
+  /* sample question chips (event delegation) */
+  $("chipList").addEventListener("click", function (e) {
+    var btn = e.target.closest(".chip");
+    if (!btn) return;
+    var pid = btn.getAttribute("data-chip");
+    var preset = state.presets.find(function (p) { return p.id === pid; });
+    if (preset) {
+      state.selectedPreset = pid;
+      state.question = preset.sampleQuestion || "";
+      qInput.value = state.question;
+      renderPresetButtons();
+      renderAskButton();
+    }
+  });
+
+  /* upload / clear */
+  $("uploadBtn").addEventListener("click", function () { $("fileInput").click(); });
+  $("fileInput").addEventListener("change", handleFileUpload);
+  $("clearBtn").addEventListener("click", handleClearDocs);
+  $("dismissMsg").addEventListener("click", function () { setUploadMessage(null); });
+
+  /* footer health link points at the configured backend */
+  $("healthLink").href = API_BASE_URL.replace(/\/+$/, "") + "/api/health";
+
+  /* initial renders */
+  state.compareMode = $("cmpToggle").checked = true;
+  state.evaluateMode = $("evlToggle").checked = false;
+  renderLevels();
+  renderAskButton();
+  renderError();
+  renderKB();
+  renderUploadMsg();
+  renderStats();
+  renderConnection();
+  renderTabs();
+
+  /* initial data fetching */
+  fetchHealth();
+  fetchDocuments();
+  fetchPresets();
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", init);
+} else {
+  init();
+}
+</script>
+</body>
+</html>
